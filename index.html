@@ -1,23 +1,841 @@
 <!doctype html>
 <html lang="fr">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Installer CoreS3 WebUpdate</title>
-<style>
-body { max-width: 40rem; padding: 2rem 1rem; margin: auto; font: 1rem/1.6 system-ui, sans-serif; color: #172b26; background: #f6f8f6; }
-li { margin: .5rem 0; }
-</style>
-<h1>Installer CoreS3 WebUpdate</h1>
-<ol>
-<li>Branche le CoreS3 avec un câble USB-C de données.</li>
-<li>Maintiens RESET sous le boîtier jusqu’à ce que la LED verte s’allume, puis relâche.</li>
-<li>Clique sur Installer et sélectionne le port du CoreS3.</li>
-<li>Après l’installation, appuie brièvement sur RESET si l’écran reste noir.</li>
-</ol>
-<script type="module" src="https://unpkg.com/esp-web-tools@10.1.1/dist/web/install-button.js?module"></script>
-<esp-web-install-button manifest="./manifest.json">
-  <span slot="unsupported">Ouvre cette page dans Chrome ou Edge sur ordinateur.</span>
-  <span slot="not-allowed">Ouvre la page via HTTPS ou localhost.</span>
-</esp-web-install-button>
-<p><a href="CoreS3-WebUpdate-0.1.1-OTA.bin">Télécharger la mise à jour OTA v0.1.1</a></p>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CoreS3-WebUpdate — Installateur Web / Web Installer</title>
+  <meta name="description" content="Install CoreS3-WebUpdate and CoreS3-AnimatedDisplay on M5Stack CoreS3 directly from your browser without Python, PlatformIO, or Arduino IDE.">
+  <style>
+    :root {
+      --bg: #f4f7f6;
+      --surface: #ffffff;
+      --surface-soft: #eef4f2;
+      --text: #162623;
+      --muted: #4b615c;
+      --border: #d4e0dc;
+      --accent: #0f6b5b;
+      --accent-hover: #0b5246;
+      --accent-soft: #e3f2ee;
+      --warn-bg: #fff6e5;
+      --warn-border: #e6b85c;
+      --warn-text: #5c3d00;
+      --info-bg: #eaf3fb;
+      --info-border: #8ebce0;
+      --info-text: #123c5c;
+      --radius: 12px;
+      --shadow: 0 2px 10px rgba(22, 38, 35, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+    }
+
+    .container {
+      max-width: 54rem;
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem 3.5rem;
+    }
+
+    /* Language visibility */
+    html[lang="fr"] [data-lang="en"] { display: none !important; }
+    html[lang="en"] [data-lang="fr"] { display: none !important; }
+
+    /* Top bar & Header */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: 0.02em;
+    }
+
+    .lang-switch {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+      box-shadow: var(--shadow);
+    }
+
+    .lang-switch button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 0.3rem 0.85rem;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .lang-switch button[aria-pressed="true"] {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    header.hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.75rem 1.75rem 1.5rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1.5rem;
+    }
+
+    header.hero h1 {
+      margin: 0 0 0.5rem;
+      font-size: clamp(1.5rem, 3vw, 2rem);
+      line-height: 1.25;
+      color: var(--text);
+    }
+
+    header.hero p.lead {
+      margin: 0 0 1rem;
+      color: var(--muted);
+      font-size: 1.05rem;
+    }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* Step cards */
+    .step-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem 1.75rem;
+      margin-bottom: 1.5rem;
+      box-shadow: var(--shadow);
+    }
+
+    .step-header {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .step-num {
+      flex: 0 0 auto;
+      width: 2.2rem;
+      height: 2.2rem;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 1.05rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .step-header h2 {
+      margin: 0;
+      font-size: 1.28rem;
+      line-height: 1.3;
+    }
+
+    .step-card ol, .step-card ul {
+      padding-left: 1.3rem;
+      margin: 0.75rem 0 1rem;
+    }
+
+    .step-card li {
+      margin: 0.45rem 0;
+    }
+
+    /* Callouts */
+    .callout {
+      border-radius: 8px;
+      padding: 0.85rem 1rem;
+      margin: 1rem 0;
+      font-size: 0.94rem;
+      border: 1px solid transparent;
+    }
+
+    .callout.warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    .callout.info {
+      background: var(--info-bg);
+      border-color: var(--info-border);
+      color: var(--info-text);
+    }
+
+    .callout strong {
+      display: inline;
+    }
+
+    /* Actions & buttons */
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.85rem;
+      margin: 1.15rem 0 0.75rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.7rem 1.25rem;
+      border-radius: 8px;
+      border: 0;
+      background: var(--accent);
+      color: #ffffff;
+      font: inherit;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn:hover, .btn:focus-visible {
+      background: var(--accent-hover);
+    }
+
+    esp-web-install-button {
+      --esp-tools-button-color: #0f6b5b;
+      --esp-tools-button-text-color: #ffffff;
+    }
+
+    .slot-msg {
+      display: inline-block;
+      padding: 0.65rem 0.95rem;
+      border-radius: 8px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      font-size: 0.92rem;
+    }
+
+    /* File metadata */
+    .file-meta {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem 0.9rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 0.75rem;
+      overflow-x: auto;
+    }
+
+    .file-meta code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+      color: var(--text);
+      font-size: 0.83rem;
+      word-break: break-all;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+      background: var(--surface-soft);
+      padding: 0.12rem 0.35rem;
+      border-radius: 4px;
+      font-size: 0.9em;
+    }
+
+    /* Feature box */
+    .feature-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.2rem;
+      margin-top: 1.1rem;
+    }
+
+    .feature-box h3 {
+      margin: 0 0 0.5rem;
+      font-size: 1.05rem;
+      color: var(--text);
+    }
+
+    .feature-box p {
+      margin: 0.4rem 0;
+      font-size: 0.95rem;
+    }
+
+    /* Reference documentation section */
+    .docs-section {
+      margin-top: 2rem;
+    }
+
+    .docs-section > h2 {
+      font-size: 1.3rem;
+      margin: 0 0 1rem;
+    }
+
+    details.doc-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 0.85rem;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    details.doc-item summary {
+      padding: 1rem 1.25rem;
+      font-weight: 600;
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    details.doc-item summary::-webkit-details-marker { display: none; }
+
+    details.doc-item summary::after {
+      content: "+";
+      font-size: 1.25rem;
+      font-weight: 400;
+      color: var(--accent);
+      line-height: 1;
+    }
+
+    details.doc-item[open] summary::after {
+      content: "−";
+    }
+
+    .doc-body {
+      padding: 0 1.25rem 1.15rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.95rem;
+    }
+
+    .doc-body p:first-child { margin-top: 0.9rem; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.85rem 0;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 0.55rem 0.7rem;
+      border: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--surface-soft);
+      font-weight: 600;
+    }
+
+    .repo-links {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+      gap: 0.75rem;
+      margin: 0.9rem 0 0.4rem;
+    }
+
+    .repo-card {
+      display: block;
+      padding: 0.85rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface-soft);
+      color: var(--text);
+      text-decoration: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .repo-card:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .repo-card strong {
+      display: block;
+      color: var(--accent);
+      margin-bottom: 0.2rem;
+    }
+
+    .repo-card span {
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    footer {
+      margin-top: 2.25rem;
+      padding-top: 1.15rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.86rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    footer a { color: var(--accent); }
+
+    @media (max-width: 600px) {
+      header.hero, .step-card { padding: 1.2rem; }
+      table { display: block; overflow-x: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="topbar" aria-label="Language selection">
+      <div class="brand">CalmTechnology · CoreS3-WebUpdate-Installateur v0.2.0</div>
+      <div class="lang-switch" role="group" aria-label="Langue / Language">
+        <button type="button" id="btn-fr" aria-pressed="true" onclick="setLang('fr')">Français</button>
+        <button type="button" id="btn-en" aria-pressed="false" onclick="setLang('en')">English</button>
+      </div>
+    </nav>
+
+    <header class="hero">
+      <h1 data-lang="fr">Installateur Web M5Stack CoreS3</h1>
+      <h1 data-lang="en">M5Stack CoreS3 Web Installer</h1>
+
+      <p class="lead" data-lang="fr">
+        Installez <strong>CoreS3-WebUpdate</strong> par USB puis passez à <strong>CoreS3-AnimatedDisplay</strong> sans fil depuis votre navigateur — sans Python, PlatformIO ni Arduino IDE.
+      </p>
+      <p class="lead" data-lang="en">
+        Install <strong>CoreS3-WebUpdate</strong> over USB, then switch wirelessly to <strong>CoreS3-AnimatedDisplay</strong> from your browser — no Python, PlatformIO, or Arduino IDE required.
+      </p>
+
+      <div class="badges">
+        <span class="badge">M5Stack CoreS3 (ESP32-S3)</span>
+        <span class="badge" data-lang="fr">Chrome / Edge sur ordinateur</span>
+        <span class="badge" data-lang="en">Desktop Chrome / Edge</span>
+        <span class="badge" data-lang="fr">100 % local après le flash USB</span>
+        <span class="badge" data-lang="en">100% local after USB flash</span>
+      </div>
+    </header>
+
+    <main>
+      <!-- STEP 1 -->
+      <section class="step-card" id="step-1">
+        <div class="step-header">
+          <span class="step-num">1</span>
+          <h2 data-lang="fr">Étape 1 — Installation initiale par USB</h2>
+          <h2 data-lang="en">Step 1 — Initial USB Installation</h2>
+        </div>
+
+        <p data-lang="fr">
+          Cette première étape installe <strong>CoreS3-WebUpdate v0.1.0</strong> (image complète) dans votre M5Stack CoreS3 à l'aide d'ESP Web Tools.
+        </p>
+        <p data-lang="en">
+          This first step flashes <strong>CoreS3-WebUpdate v0.1.0</strong> (full flash image) onto your M5Stack CoreS3 using ESP Web Tools.
+        </p>
+
+        <div class="callout warn" data-lang="fr">
+          <strong>Attention :</strong> le flashage USB <strong>remplace entièrement le firmware et la table des partitions</strong> actuellement présents sur le CoreS3. Ne débranchez pas le câble USB et ne coupez pas l'alimentation pendant l'opération.
+        </div>
+        <div class="callout warn" data-lang="en">
+          <strong>Warning:</strong> USB flashing <strong>completely replaces the existing firmware and partition table</strong> on your CoreS3. Do not unplug the USB cable or cut power during flashing.
+        </div>
+
+        <ol data-lang="fr">
+          <li>Branchez le CoreS3 à votre ordinateur avec un <strong>câble USB-C de données</strong> (pas un câble de charge uniquement).</li>
+          <li><strong>Placez le CoreS3 en mode téléchargement :</strong> maintenez le petit bouton <strong>RESET</strong> sous le boîtier (~3 secondes) jusqu'à ce que la <strong>LED interne verte</strong> s'allume, puis relâchez.</li>
+          <li>Cliquez sur le bouton <strong>Installer</strong> ci-dessous, sélectionnez le port série du CoreS3 et confirmez l'installation.</li>
+          <li>Une fois le flash terminé, appuyez brièvement sur <strong>RESET</strong> si l'écran reste noir.</li>
+        </ol>
+        <ol data-lang="en">
+          <li>Connect the CoreS3 to your computer with a <strong>USB-C data cable</strong> (not a charge-only cable).</li>
+          <li><strong>Put the CoreS3 into download mode:</strong> hold the small <strong>RESET</strong> button on the bottom of the case (~3 seconds) until the internal <strong>green LED</strong> turns on, then release.</li>
+          <li>Click the <strong>Install</strong> button below, select the CoreS3 serial port, and confirm flashing.</li>
+          <li>After flashing finishes, briefly press <strong>RESET</strong> if the screen stays black.</li>
+        </ol>
+
+        <div class="action-row">
+          <esp-web-install-button manifest="./manifest.json">
+            <button slot="activate" class="btn">
+              <span data-lang="fr">Installer CoreS3-WebUpdate v0.1.0 (USB)</span>
+              <span data-lang="en">Install CoreS3-WebUpdate v0.1.0 (USB)</span>
+            </button>
+            <span slot="unsupported" class="slot-msg">
+              <span data-lang="fr">Navigateur non compatible : ouvrez cette page dans Google Chrome ou Microsoft Edge sur ordinateur.</span>
+              <span data-lang="en">Unsupported browser: open this page in Google Chrome or Microsoft Edge on desktop.</span>
+            </span>
+            <span slot="not-allowed" class="slot-msg">
+              <span data-lang="fr">Accès USB bloqué : ouvrez cette page via HTTPS (GitHub Pages) ou localhost.</span>
+              <span data-lang="en">USB access blocked: open this page over HTTPS (GitHub Pages) or localhost.</span>
+            </span>
+          </esp-web-install-button>
+        </div>
+
+        <div class="file-meta">
+          <span data-lang="fr"><strong>Firmware FULL (offset 0x0) :</strong></span>
+          <span data-lang="en"><strong>FULL firmware (offset 0x0):</strong></span>
+          <code>CoreS3-WebUpdate-0.1.0-FULL-flash-at-0x0.bin</code> ·
+          <span data-lang="fr">1 031 600 octets (0,98 Mio)</span>
+          <span data-lang="en">1,031,600 bytes (0.98 MiB)</span><br>
+          <strong>SHA-256:</strong> <code>699f1aa57a3ed9449054df0f73047d6c0b4df84c455a546b6ef085111e05a1a0</code>
+        </div>
+      </section>
+
+      <!-- STEP 2 -->
+      <section class="step-card" id="step-2">
+        <div class="step-header">
+          <span class="step-num">2</span>
+          <h2 data-lang="fr">Étape 2 — Première mise à jour OTA (sans fil)</h2>
+          <h2 data-lang="en">Step 2 — First Wireless OTA Update</h2>
+        </div>
+
+        <p data-lang="fr">
+          Configurez le Wi-Fi du CoreS3, puis effectuez une première mise à jour sans câble USB vers <strong>CoreS3-WebUpdate v0.1.1</strong> depuis la page Web locale de l'appareil.
+        </p>
+        <p data-lang="en">
+          Configure the CoreS3 Wi-Fi connection, then perform your first cable-free update to <strong>CoreS3-WebUpdate v0.1.1</strong> using the device's local web page.
+        </p>
+
+        <div class="action-row">
+          <a class="btn" href="./CoreS3-WebUpdate-0.1.1-OTA.bin" download="CoreS3-WebUpdate-0.1.1-OTA.bin">
+            <span data-lang="fr">Télécharger CoreS3-WebUpdate-0.1.1-OTA.bin</span>
+            <span data-lang="en">Download CoreS3-WebUpdate-0.1.1-OTA.bin</span>
+          </a>
+        </div>
+
+        <div class="file-meta">
+          <span data-lang="fr"><strong>Firmware OTA :</strong></span>
+          <span data-lang="en"><strong>OTA firmware:</strong></span>
+          <code>CoreS3-WebUpdate-0.1.1-OTA.bin</code> ·
+          <span data-lang="fr">966 064 octets (0,92 Mio)</span>
+          <span data-lang="en">966,064 bytes (0.92 MiB)</span><br>
+          <strong>SHA-256:</strong> <code>14d73d791aabb42d91b3fdf53e5b306d0b987d372b8df5e0a0a06724fdb694f8</code>
+        </div>
+
+        <ol data-lang="fr">
+          <li><strong>Configuration Wi-Fi :</strong> connectez votre ordinateur (ou téléphone) au réseau Wi-Fi <code>CoreS3-Setup</code> avec le code à 8 caractères affiché sur l'écran du CoreS3. Ouvrez <code>http://192.168.4.1</code>, choisissez votre réseau Wi-Fi domestique, puis reconnectez votre ordinateur à ce réseau.</li>
+          <li><strong>Accès au serveur Web local :</strong> l'écran du CoreS3 affiche son adresse IP locale (par exemple <code>http://192.168.1.42</code>). Ouvrez cette adresse dans votre navigateur et vérifiez que la version affichée est <code>0.1.0</code>. Vous pouvez maintenant débrancher le câble USB de l'ordinateur (laissez le CoreS3 sur batterie ou chargeur).</li>
+          <li><strong>Autorisation tactile de 120 secondes :</strong> touchez l'écran du CoreS3 pour ouvrir la fenêtre d'autorisation (valable <strong>120 secondes</strong>, jeton à usage unique), puis <strong>actualisez la page Web locale</strong>.</li>
+          <li>Sélectionnez le fichier <code>CoreS3-WebUpdate-0.1.1-OTA.bin</code> téléchargé ci-dessus et cliquez sur <strong>Installer la mise à jour</strong>.</li>
+          <li>Après le redémarrage automatique, vérifiez que la version est passée à <code>0.1.1</code> et que le CoreS3 s'est reconnecté au Wi-Fi sans ressaisir le mot de passe.</li>
+        </ol>
+        <ol data-lang="en">
+          <li><strong>Wi-Fi setup:</strong> connect your computer (or phone) to the <code>CoreS3-Setup</code> Wi-Fi network using the 8-character password shown on the CoreS3 screen. Open <code>http://192.168.4.1</code>, select your home Wi-Fi network, then reconnect your computer to your home network.</li>
+          <li><strong>Access the local web server:</strong> the CoreS3 screen displays its local IP address (for example <code>http://192.168.1.42</code>). Open that address in your browser and verify version <code>0.1.0</code>. You can now unplug the USB cable from your computer (keep the CoreS3 powered by battery or a USB charger).</li>
+          <li><strong>120-second touch authorization:</strong> tap the CoreS3 screen to open the authorization window (valid for <strong>120 seconds</strong>, single-use token), then <strong>refresh the local web page</strong>.</li>
+          <li>Select the downloaded <code>CoreS3-WebUpdate-0.1.1-OTA.bin</code> file and click <strong>Installer la mise à jour</strong>.</li>
+          <li>After the automatic reboot, verify that the version is now <code>0.1.1</code> and that the CoreS3 automatically reconnected to your Wi-Fi without re-entering credentials.</li>
+        </ol>
+      </section>
+
+      <!-- STEP 3 -->
+      <section class="step-card" id="step-3">
+        <div class="step-header">
+          <span class="step-num">3</span>
+          <h2 data-lang="fr">Étape 3 — Installation de CoreS3-AnimatedDisplay</h2>
+          <h2 data-lang="en">Step 3 — Install CoreS3-AnimatedDisplay</h2>
+        </div>
+
+        <p data-lang="fr">
+          Remplacez maintenant <strong>CoreS3-WebUpdate</strong> par une application complète et animée — <strong>CoreS3-AnimatedDisplay v0.2.0</strong> — directement depuis la page Web locale du CoreS3, tout en conservant vos réglages Wi-Fi et la capacité de faire d'autres mises à jour OTA.
+        </p>
+        <p data-lang="en">
+          Now replace <strong>CoreS3-WebUpdate</strong> with a full animated application — <strong>CoreS3-AnimatedDisplay v0.2.0</strong> — directly from the CoreS3 local web page, while keeping your Wi-Fi settings and future wireless OTA capability.
+        </p>
+
+        <div class="action-row">
+          <a class="btn" href="./CoreS3-AnimatedDisplay-0.2.0-OTA.bin" download="CoreS3-AnimatedDisplay-0.2.0-OTA.bin">
+            <span data-lang="fr">Télécharger CoreS3-AnimatedDisplay-0.2.0-OTA.bin</span>
+            <span data-lang="en">Download CoreS3-AnimatedDisplay-0.2.0-OTA.bin</span>
+          </a>
+        </div>
+
+        <div class="file-meta">
+          <span data-lang="fr"><strong>Firmware OTA validé :</strong></span>
+          <span data-lang="en"><strong>Validated OTA firmware:</strong></span>
+          <code>CoreS3-AnimatedDisplay-0.2.0-OTA.bin</code> ·
+          <span data-lang="fr">2 745 072 octets (2,62 Mio — 87,26 % de la partition OTA de 3 Mio)</span>
+          <span data-lang="en">2,745,072 bytes (2.62 MiB — 87.26% of the 3 MiB OTA partition)</span><br>
+          <strong>SHA-256:</strong> <code>83b454556e69acdc869a1b967a0e1f5a84c376778e3c3ace40df6b183145af13</code>
+        </div>
+
+        <ol data-lang="fr">
+          <li>Sur votre CoreS3 (sous <code>CoreS3-WebUpdate v0.1.1</code>), touchez l'écran pour ouvrir une nouvelle fenêtre d'autorisation de <strong>120 secondes</strong>.</li>
+          <li>Actualisez la page Web locale du CoreS3 (<code>http://&lt;IP_DU_CORES3&gt;/</code>) dans votre navigateur.</li>
+          <li>Sélectionnez le fichier <code>CoreS3-AnimatedDisplay-0.2.0-OTA.bin</code> et cliquez sur <strong>Installer la mise à jour</strong>.</li>
+          <li>Attendez la fin du transfert et le redémarrage automatique : l'animation <code>SPLASH</code> démarre et le CoreS3 rejoint automatiquement le même réseau Wi-Fi.</li>
+        </ol>
+        <ol data-lang="en">
+          <li>On your CoreS3 (running <code>CoreS3-WebUpdate v0.1.1</code>), tap the screen to open a new <strong>120-second</strong> authorization window.</li>
+          <li>Refresh the CoreS3 local web page (<code>http://&lt;CORES3_IP&gt;/</code>) in your browser.</li>
+          <li>Select <code>CoreS3-AnimatedDisplay-0.2.0-OTA.bin</code> and click <strong>Installer la mise à jour</strong>.</li>
+          <li>Wait for the upload and automatic reboot: the <code>SPLASH</code> animation plays and the CoreS3 automatically rejoins the same Wi-Fi network.</li>
+        </ol>
+
+        <div class="feature-box">
+          <h3 data-lang="fr">À propos de CoreS3-AnimatedDisplay et de son panneau système</h3>
+          <h3 data-lang="en">About CoreS3-AnimatedDisplay &amp; Its System Panel</h3>
+
+          <ul data-lang="fr">
+            <li><strong>Écran animé LVGL 9 :</strong> démarre par une séquence <code>SPLASH</code> (~3 s), puis propose quatre modes visuels animés (<code>IDLE</code>, <code>LISTENING</code>, <code>THINKING</code>, <code>SPEAKING</code>). Un <strong>appui court</strong> change de mode ; un <strong>appui long</strong> relance le <code>SPLASH</code>.</li>
+            <li><strong>Panneau système discret :</strong> touchez la petite <strong>icône Wi-Fi en haut à droite</strong> de l'écran pour ouvrir le panneau système modal. Il affiche la version (<code>0.2.0</code>), l'état Wi-Fi, l'adresse IP locale, un bouton <strong>Autoriser OTA</strong> (avec compte à rebours de <strong>120 s</strong>) et un bouton <strong>Fermer</strong>. Les appuis dans ce panneau sont isolés et ne changent pas l'animation en cours.</li>
+            <li><strong>Mises à jour OTA ultérieures :</strong> pour installer un autre firmware OTA depuis AnimatedDisplay (ou revenir à CoreS3-WebUpdate), ouvrez le panneau système, appuyez sur <strong>Autoriser OTA</strong>, puis actualisez <code>http://&lt;IP&gt;/</code> dans les 120 secondes. Un écran dédié <code>MISE A JOUR</code> affiche la progression en direct.</li>
+          </ul>
+          <ul data-lang="en">
+            <li><strong>LVGL 9 animated display:</strong> opens with a <code>SPLASH</code> sequence (~3 s), then cycles through four animated visual modes (<code>IDLE</code>, <code>LISTENING</code>, <code>THINKING</code>, <code>SPEAKING</code>). A <strong>short tap</strong> switches modes; a <strong>long press</strong> replays <code>SPLASH</code>.</li>
+            <li><strong>Discreet System Panel:</strong> tap the small <strong>Wi-Fi icon in the top-right corner</strong> to open the modal system panel. It shows the firmware version (<code>0.2.0</code>), Wi-Fi status, local IP address, an <strong>Autoriser OTA</strong> button (with a <strong>120 s</strong> countdown), and a <strong>Fermer</strong> button. Touch input in the panel is isolated so it never triggers main-screen animations.</li>
+            <li><strong>Future OTA updates:</strong> to install another OTA firmware from AnimatedDisplay (or switch back to CoreS3-WebUpdate), open the system panel, tap <strong>Autoriser OTA</strong>, and refresh <code>http://&lt;IP&gt;/</code> within 120 seconds. A dedicated <code>MISE A JOUR</code> screen displays live upload progress.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- DOCUMENTATION & REFERENCE -->
+      <section class="docs-section" id="documentation">
+        <h2 data-lang="fr">Documentation et informations importantes</h2>
+        <h2 data-lang="en">Documentation &amp; Important Information</h2>
+
+        <details class="doc-item" open>
+          <summary>
+            <span data-lang="fr">Différence entre un fichier FULL et un fichier OTA</span>
+            <span data-lang="en">Difference Between FULL and OTA Firmware Files</span>
+          </summary>
+          <div class="doc-body">
+            <table data-lang="fr">
+              <thead>
+                <tr>
+                  <th>Type</th>
+                  <th>Contenu</th>
+                  <th>Méthode</th>
+                  <th>Effet sur les données</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>FULL</strong><br><code>*-FULL-flash-at-0x0.bin</code></td>
+                  <td>Bootloader (<code>0x0</code>) + table des partitions (<code>0x8000</code>) + application (<code>0x10000</code>)</td>
+                  <td>USB à l'adresse <code>0x0</code> (Étape 1 / récupération)</td>
+                  <td>Remplace le firmware et la table des partitions. Peut nécessiter de reconfigurer le Wi-Fi.</td>
+                </tr>
+                <tr>
+                  <td><strong>OTA</strong><br><code>*-OTA.bin</code></td>
+                  <td>Application uniquement (en-tête ESP32 <code>0xE9</code>, max 3 Mio)</td>
+                  <td>Navigateur Web local (Étapes 2 et 3)</td>
+                  <td>Écrit dans la partition inactive (<code>ota_0</code> ou <code>ota_1</code>). Conserve le bootloader, les partitions et le Wi-Fi (NVS).</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <table data-lang="en">
+              <thead>
+                <tr>
+                  <th>Type</th>
+                  <th>Contents</th>
+                  <th>Install Method</th>
+                  <th>Effect on Data</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>FULL</strong><br><code>*-FULL-flash-at-0x0.bin</code></td>
+                  <td>Bootloader (<code>0x0</code>) + partition table (<code>0x8000</code>) + app (<code>0x10000</code>)</td>
+                  <td>USB at offset <code>0x0</code> (Step 1 / recovery)</td>
+                  <td>Replaces firmware and partition table. May require reconfiguring Wi-Fi.</td>
+                </tr>
+                <tr>
+                  <td><strong>OTA</strong><br><code>*-OTA.bin</code></td>
+                  <td>Application binary only (ESP32 header <code>0xE9</code>, max 3 MiB)</td>
+                  <td>Local web browser (Steps 2 and 3)</td>
+                  <td>Writes to inactive partition (<code>ota_0</code> or <code>ota_1</code>). Preserves bootloader, partitions, and Wi-Fi credentials (NVS).</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+
+        <details class="doc-item">
+          <summary>
+            <span data-lang="fr">Récupération USB (en cas de problème)</span>
+            <span data-lang="en">USB Recovery Instructions</span>
+          </summary>
+          <div class="doc-body">
+            <div data-lang="fr">
+              <p>Si le CoreS3 ne démarre plus, reste bloqué sur un écran noir ou ne répond plus sur le réseau, vous pouvez toujours le restaurer par câble USB :</p>
+              <ol>
+                <li>Branchez le CoreS3 avec un <strong>câble USB-C de données</strong>.</li>
+                <li>Maintenez le bouton inférieur <strong>RESET</strong> (~3 secondes) jusqu'à ce que la <strong>LED interne verte</strong> s'allume, puis relâchez.</li>
+                <li>Revenez à l'<a href="#step-1">Étape 1</a> de cette page et cliquez sur <strong>Installer CoreS3-WebUpdate v0.1.0 (USB)</strong>.</li>
+                <li>Après le flash, appuyez brièvement sur <strong>RESET</strong> pour redémarrer. Si la configuration Wi-Fi a été effacée, le réseau <code>CoreS3-Setup</code> réapparaîtra automatiquement.</li>
+              </ol>
+              <p><em>Alternative en ligne de commande (utilisateurs avancés) :</em> <code>python -m esptool --chip esp32s3 --port COMx write_flash 0x0 CoreS3-WebUpdate-0.1.0-FULL-flash-at-0x0.bin</code></p>
+            </div>
+            <div data-lang="en">
+              <p>If your CoreS3 fails to boot, stays on a black screen, or becomes unreachable over Wi-Fi, you can always recover it over USB:</p>
+              <ol>
+                <li>Connect the CoreS3 using a <strong>USB-C data cable</strong>.</li>
+                <li>Hold the bottom <strong>RESET</strong> button (~3 seconds) until the internal <strong>green LED</strong> turns on, then release.</li>
+                <li>Return to <a href="#step-1">Step 1</a> on this page and click <strong>Install CoreS3-WebUpdate v0.1.0 (USB)</strong>.</li>
+                <li>After flashing completes, briefly press <strong>RESET</strong> to boot. If Wi-Fi credentials were cleared, the <code>CoreS3-Setup</code> portal will start automatically.</li>
+              </ol>
+              <p><em>Command-line alternative (advanced users):</em> <code>python -m esptool --chip esp32s3 --port COMx write_flash 0x0 CoreS3-WebUpdate-0.1.0-FULL-flash-at-0x0.bin</code></p>
+            </div>
+          </div>
+        </details>
+
+        <details class="doc-item">
+          <summary>
+            <span data-lang="fr">Compatibilité des navigateurs</span>
+            <span data-lang="en">Browser Compatibility</span>
+          </summary>
+          <div class="doc-body">
+            <ul data-lang="fr">
+              <li><strong>Étape 1 (USB via ESP Web Tools) :</strong> requiert <strong>Google Chrome</strong> ou <strong>Microsoft Edge</strong> sur ordinateur (Windows, macOS ou Linux) avec prise en charge de l'API <em>Web Serial</em>, et une page servie en <strong>HTTPS</strong> (comme GitHub Pages) ou sur <code>localhost</code>.</li>
+              <li><strong>Non compatibles pour l'Étape 1 :</strong> Firefox, Safari et les navigateurs mobiles (iOS / Android) ne prennent pas en charge Web Serial.</li>
+              <li><strong>Étapes 2 et 3 (mises à jour OTA locales) :</strong> fonctionnent dans n'importe quel navigateur moderne (ordinateur ou mobile) connecté au même réseau Wi-Fi local que le CoreS3.</li>
+            </ul>
+            <ul data-lang="en">
+              <li><strong>Step 1 (USB via ESP Web Tools):</strong> requires <strong>Google Chrome</strong> or <strong>Microsoft Edge</strong> on desktop (Windows, macOS, or Linux) with <em>Web Serial</em> support, served over <strong>HTTPS</strong> (such as GitHub Pages) or <code>localhost</code>.</li>
+              <li><strong>Not supported for Step 1:</strong> Firefox, Safari, and mobile browsers (iOS / Android) do not support Web Serial.</li>
+              <li><strong>Steps 2 and 3 (local OTA updates):</strong> work in any modern desktop or mobile browser connected to the same local Wi-Fi network as the CoreS3.</li>
+            </ul>
+          </div>
+        </details>
+
+        <details class="doc-item">
+          <summary>
+            <span data-lang="fr">Précautions pendant le flashage</span>
+            <span data-lang="en">Flashing Precautions</span>
+          </summary>
+          <div class="doc-body">
+            <ul data-lang="fr">
+              <li>Utilisez un <strong>câble USB-C de données</strong> fiable pour l'Étape 1 (de nombreux câbles fournis avec des accessoires ne transportent que l'alimentation).</li>
+              <li>Assurez-vous que le CoreS3 dispose d'une <strong>alimentation stable</strong> (batterie suffisamment chargée ou chargeur USB) avant de lancer une mise à jour OTA.</li>
+              <li><strong>Ne débranchez pas le câble USB et n'éteignez pas le CoreS3</strong> pendant le flash USB ou pendant l'écran <code>MISE A JOUR</code>.</li>
+              <li><strong>Pas de rollback automatique :</strong> le retour automatique au firmware précédent en cas d'échec de démarrage n'est pas configuré dans ces firmwares. Un fichier invalide ou un transfert interrompu avant validation laisse toutefois la partition active intacte.</li>
+            </ul>
+            <ul data-lang="en">
+              <li>Use a reliable <strong>USB-C data cable</strong> for Step 1 (many accessory cables are power-only).</li>
+              <li>Ensure the CoreS3 has a <strong>stable power source</strong> (sufficient battery charge or USB charger) before starting an OTA update.</li>
+              <li><strong>Do not unplug USB or power off the CoreS3</strong> during USB flashing or while the <code>MISE A JOUR</code> progress screen is active.</li>
+              <li><strong>No automatic boot rollback:</strong> automatic rollback to the previous firmware on boot failure is not configured in these firmwares. However, invalid files or aborted transfers before completion leave the active boot partition untouched.</li>
+            </ul>
+          </div>
+        </details>
+
+        <details class="doc-item">
+          <summary>
+            <span data-lang="fr">Limites de sécurité du serveur Web local</span>
+            <span data-lang="en">Local Web Server Security Limits</span>
+          </summary>
+          <div class="doc-body">
+            <ul data-lang="fr">
+              <li><strong>Réseau local de confiance uniquement :</strong> le serveur Web embarqué sur le CoreS3 fonctionne en <strong>HTTP clair</strong> (sans chiffrement TLS/HTTPS) et sans compte utilisateur. Ne l'exposez jamais directement sur Internet (pas de redirection de port).</li>
+              <li><strong>Protection physique :</strong> tout téléversement OTA exige une <strong>action tactile physique sur le CoreS3</strong> qui ouvre une fenêtre de <strong>120 secondes</strong> et génère un <strong>jeton aléatoire de 128 bits à usage unique</strong>, consommé dès le début de l'envoi.</li>
+              <li><strong>Aucun service cloud :</strong> ni cet installateur ni les firmwares ne communiquent avec un serveur distant et n'effectuent de mise à jour automatique. Seul le script ESP Web Tools est chargé depuis <code>unpkg.com</code> lors de l'Étape 1.</li>
+            </ul>
+            <ul data-lang="en">
+              <li><strong>Trusted local network only:</strong> the embedded web server on the CoreS3 runs over plain <strong>HTTP</strong> (no TLS/HTTPS encryption) with no user accounts. Never expose it directly to the Internet (no port forwarding).</li>
+              <li><strong>Physical authorization:</strong> every OTA upload requires a <strong>physical tap on the CoreS3</strong>, opening a <strong>120-second</strong> window protected by a <strong>single-use 128-bit random token</strong> consumed as soon as the upload begins.</li>
+              <li><strong>No cloud services:</strong> neither this installer nor the firmwares contact any remote server or perform automatic updates. Only the ESP Web Tools script is loaded from <code>unpkg.com</code> for Step 1.</li>
+            </ul>
+          </div>
+        </details>
+
+        <details class="doc-item" open>
+          <summary>
+            <span data-lang="fr">Dépôts GitHub du projet</span>
+            <span data-lang="en">Project GitHub Repositories</span>
+          </summary>
+          <div class="doc-body">
+            <div class="repo-links">
+              <a class="repo-card" href="https://github.com/calmtechnology-ch/CoreS3-WebUpdate-Installateur" target="_blank" rel="noopener noreferrer">
+                <strong>CoreS3-WebUpdate-Installateur</strong>
+                <span data-lang="fr">Installateur Web public (cette page), manifeste ESP Web Tools et binaires distribués.</span>
+                <span data-lang="en">Public web installer (this page), ESP Web Tools manifest, and distributed binaries.</span>
+              </a>
+              <a class="repo-card" href="https://github.com/calmtechnology-ch/CoreS3-WebUpdate" target="_blank" rel="noopener noreferrer">
+                <strong>CoreS3-WebUpdate</strong>
+                <span data-lang="fr">Firmware initial (v0.1.0 FULL &amp; v0.1.1 OTA) : portail Wi-Fi et serveur OTA local.</span>
+                <span data-lang="en">Initial firmware (v0.1.0 FULL &amp; v0.1.1 OTA): Wi-Fi portal and local OTA server.</span>
+              </a>
+              <a class="repo-card" href="https://github.com/calmtechnology-ch/CoreS3-AnimatedDisplay" target="_blank" rel="noopener noreferrer">
+                <strong>CoreS3-AnimatedDisplay</strong>
+                <span data-lang="fr">Application LVGL 9 animée (v0.2.0 OTA) avec panneau système et OTA intégré.</span>
+                <span data-lang="en">Animated LVGL 9 application (v0.2.0 OTA) with integrated system panel and OTA.</span>
+              </a>
+            </div>
+          </div>
+        </details>
+      </section>
+    </main>
+
+    <footer>
+      <div data-lang="fr">
+        Installateur distribué sous licence <a href="./LICENSE">MIT</a> · Utilise <a href="https://esphome.github.io/esp-web-tools/" target="_blank" rel="noopener noreferrer">ESP Web Tools</a> (Apache-2.0) · Voir <a href="./THIRD_PARTY_NOTICES.md">notices tierces</a>.
+      </div>
+      <div data-lang="en">
+        Installer licensed under <a href="./LICENSE">MIT</a> · Powered by <a href="https://esphome.github.io/esp-web-tools/" target="_blank" rel="noopener noreferrer">ESP Web Tools</a> (Apache-2.0) · See <a href="./THIRD_PARTY_NOTICES.md">third-party notices</a>.
+      </div>
+      <div>v0.2.0</div>
+    </footer>
+  </div>
+
+  <script type="module" src="https://unpkg.com/esp-web-tools@10.1.1/dist/web/install-button.js?module"></script>
+  <script>
+    function setLang(lang) {
+      const normalized = lang === 'en' ? 'en' : 'fr';
+      document.documentElement.lang = normalized;
+      document.title = normalized === 'en'
+        ? 'CoreS3-WebUpdate — Public Web Installer'
+        : 'CoreS3-WebUpdate — Installateur Web public';
+      document.getElementById('btn-fr').setAttribute('aria-pressed', String(normalized === 'fr'));
+      document.getElementById('btn-en').setAttribute('aria-pressed', String(normalized === 'en'));
+      try { localStorage.setItem('cores3_installer_lang', normalized); } catch (_) {}
+    }
+
+    (function initLang() {
+      let saved = null;
+      try { saved = localStorage.getItem('cores3_installer_lang'); } catch (_) {}
+      const params = new URLSearchParams(window.location.search);
+      const urlLang = params.get('lang');
+      if (urlLang === 'fr' || urlLang === 'en') {
+        setLang(urlLang);
+      } else if (saved === 'fr' || saved === 'en') {
+        setLang(saved);
+      } else if (navigator.language && !navigator.language.toLowerCase().startsWith('fr')) {
+        setLang('en');
+      } else {
+        setLang('fr');
+      }
+    })();
+  </script>
+</body>
 </html>
