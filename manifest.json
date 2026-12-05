@@ -1,0 +1,8 @@
+{
+  "name": "CoreS3 WebUpdate",
+  "version": "0.1.0",
+  "builds": [{
+    "chipFamily": "ESP32-S3",
+    "parts": [{"path": "CoreS3-WebUpdate-0.1.0-FULL-flash-at-0x0.bin", "offset": 0}]
+  }]
+}

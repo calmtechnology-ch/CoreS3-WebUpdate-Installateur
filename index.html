@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installer CoreS3 WebUpdate</title>
+<style>
+body { max-width: 40rem; padding: 2rem 1rem; margin: auto; font: 1rem/1.6 system-ui, sans-serif; color: #172b26; background: #f6f8f6; }
+li { margin: .5rem 0; }
+</style>
+<h1>Installer CoreS3 WebUpdate</h1>
+<ol>
+<li>Branche le CoreS3 avec un câble USB-C de données.</li>
+<li>Maintiens RESET sous le boîtier jusqu’à ce que la LED verte s’allume, puis relâche.</li>
+<li>Clique sur Installer et sélectionne le port du CoreS3.</li>
+<li>Après l’installation, appuie brièvement sur RESET si l’écran reste noir.</li>
+</ol>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.1.1/dist/web/install-button.js?module"></script>
+<esp-web-install-button manifest="./manifest.json">
+  <span slot="unsupported">Ouvre cette page dans Chrome ou Edge sur ordinateur.</span>
+  <span slot="not-allowed">Ouvre la page via HTTPS ou localhost.</span>
+</esp-web-install-button>
+<p><a href="CoreS3-WebUpdate-0.1.1-OTA.bin">Télécharger la mise à jour OTA v0.1.1</a></p>
+</html>
